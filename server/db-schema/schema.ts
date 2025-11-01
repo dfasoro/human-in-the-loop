@@ -1,6 +1,12 @@
 import { pgTable, uuid, text, timestamp, pgEnum } from 'drizzle-orm/pg-core';
 
 /**
+ * Role Enum
+ * Represents the organizational role of a user
+ */
+export const roleEnum = pgEnum('role', ['ic', 'manager']);
+
+/**
  * Users Table
  * Represents employees/users in the system with manager-employee relationships
  */
@@ -8,6 +14,8 @@ export const usersTable = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
+  // Organizational role - determines authorization permissions
+  role: roleEnum('role').notNull().default('ic'),
   // Self-referential foreign key for manager-employee relationship
   // If null, user has no manager (e.g., top-level executive)
   managerId: uuid('manager_id').references((): any => usersTable.id),

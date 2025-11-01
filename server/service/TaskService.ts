@@ -9,7 +9,9 @@ import {
   type ListAllTasksQuery,
   type ListAllTasksResponse,
   type UpdateTaskStatusRequest,
-  type UpdateTaskStatusResponse
+  type UpdateTaskStatusResponse,
+  type ReassignTaskRequest,
+  type ReassignTaskResponse
 } from '../api-models/taskModels.js';
 
 /**
@@ -28,6 +30,11 @@ export interface ITaskService {
     data: UpdateTaskStatusRequest,
     userId: string
   ): Promise<UpdateTaskStatusResponse>;
+  reassignTaskForUser(
+    taskId: string,
+    data: ReassignTaskRequest,
+    userId: string
+  ): Promise<ReassignTaskResponse>;
 }
 
 /**
@@ -210,7 +217,7 @@ export class TaskService implements ITaskService {
       assignedToUserId: task.assignedToUserId,
       createdByUserId: task.createdByUserId,
       dueDate: task.dueDate ? task.dueDate.toISOString() : null,
-      priority: task.priority ?? 'medium',
+      priority: task.priority,
       createdAt: task.createdAt.toISOString(),
       updatedAt: task.updatedAt.toISOString(),
     }));
@@ -269,6 +276,60 @@ export class TaskService implements ITaskService {
       createdByUserId: updatedTask.createdByUserId,
       dueDate: updatedTask.dueDate ? updatedTask.dueDate.toISOString() : null,
       priority: updatedTask.priority ?? 'medium',
+      createdAt: updatedTask.createdAt.toISOString(),
+      updatedAt: updatedTask.updatedAt.toISOString(),
+    };
+  }
+
+  /**
+   * Reassign a task to another employee with role-based authorization
+   * 
+   * Business Rules:
+   * - taskId must be valid UUID (validated by route)
+   * - newAssignedToUserId must be valid UUID (validated in API models)
+   * - Task must exist (repository throws error if not found)
+   * - Target user must exist (repository throws error if not found)
+   * - Cannot reassign to same user (repository enforces)
+   * - User must be task owner OR manager of task owner (repository enforces)
+   * - Target user eligibility based on requester role (repository enforces):
+   *   - Manager: target must be direct report
+   *   - IC: target must be peer (same manager)
+   * - Only assignedToUserId field is updated
+   * - updatedAt automatically updated on reassignment
+   * 
+   * @param taskId - The task ID to reassign
+   * @param data - Request data containing newAssignedToUserId
+   * @param userId - The authenticated user ID (requester)
+   * @returns Updated task with new assignedToUserId
+   * @throws Error if task not found, user not authorized, or target user ineligible
+   */
+  async reassignTaskForUser(
+    taskId: string,
+    data: ReassignTaskRequest,
+    userId: string
+  ): Promise<ReassignTaskResponse> {
+    // Call repository to reassign task (handles all authorization)
+    const updatedTask = await this.taskRepository.reassignTaskForUser(
+      taskId,
+      data.newAssignedToUserId,
+      userId
+    );
+
+    // Side effect: Log task reassignment
+    console.log(
+      `User ${userId} reassigned task ${taskId} to ${data.newAssignedToUserId}`
+    );
+
+    // Map Task to response format
+    return {
+      id: updatedTask.id,
+      title: updatedTask.title,
+      description: updatedTask.description ?? null,
+      status: updatedTask.status,
+      assignedToUserId: updatedTask.assignedToUserId,
+      createdByUserId: updatedTask.createdByUserId,
+      dueDate: updatedTask.dueDate ? updatedTask.dueDate.toISOString() : null,
+      priority: updatedTask.priority,
       createdAt: updatedTask.createdAt.toISOString(),
       updatedAt: updatedTask.updatedAt.toISOString(),
     };

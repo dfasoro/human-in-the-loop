@@ -159,3 +159,26 @@ export const AssignTaskToUserRequestSchema = z.object({
 
 export type AssignTaskToUserRequest = z.infer<typeof AssignTaskToUserRequestSchema>;
 
+// Request schema for reassigning task to another employee
+export const ReassignTaskRequestSchema = z.object({
+  newAssignedToUserId: z.string().uuid().describe('UUID of the employee to reassign the task to (must be direct report for managers, or peer for ICs)'),
+});
+
+export type ReassignTaskRequest = z.infer<typeof ReassignTaskRequestSchema>;
+
+// Response schema for reassignTask operation (returns full updated task)
+export const ReassignTaskResponseSchema = z.object({
+  id: z.string().uuid().describe('Unique task identifier'),
+  title: z.string().describe('Task title'),
+  description: z.string().nullable().describe('Task description (null if not provided)'),
+  status: TaskStatusSchema.describe('Current task status'),
+  assignedToUserId: z.string().uuid().describe('UUID of the user now assigned to the task'),
+  createdByUserId: z.string().uuid().describe('UUID of the user who created the task'),
+  dueDate: z.string().datetime().nullable().describe('Task due date (null if not set)'),
+  priority: TaskPrioritySchema.describe('Task priority level'),
+  createdAt: z.string().datetime().describe('ISO 8601 timestamp of task creation'),
+  updatedAt: z.string().datetime().describe('ISO 8601 timestamp of last update'),
+});
+
+export type ReassignTaskResponse = z.infer<typeof ReassignTaskResponseSchema>;
+

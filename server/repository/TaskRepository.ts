@@ -35,6 +35,12 @@ export interface ITaskRepository {
     newStatus: string,
     userId: string
   ): Promise<Task>;
+  
+  reassignTaskForUser(
+    taskId: string,
+    newAssignedToUserId: string,
+    userId: string
+  ): Promise<Task>;
 }
 
 /**
@@ -300,6 +306,138 @@ export class TaskRepository extends BaseRepository implements ITaskRepository {
     
     if (!result || result.length === 0) {
       throw new Error('Failed to update task status');
+    }
+    
+    return result[0]!;
+  }
+
+  /**
+   * Reassign a task to another employee with role-based authorization
+   * 
+   * Authorization logic (two-layer):
+   * 1. Task Access: User is task owner OR manager of task owner
+   * 2. Target User Eligibility (role-based):
+   *    - If requester.role = 'manager': target must be direct report
+   *    - If requester.role = 'ic': target must be peer (same manager)
+   * 
+   * @param taskId - The task ID to reassign
+   * @param newAssignedToUserId - The user ID to reassign the task to
+   * @param userId - The authenticated user ID (requester)
+   * @returns The updated task
+   * @throws Error if task not found, user not authorized, or target user ineligible
+   */
+  async reassignTaskForUser(
+    taskId: string,
+    newAssignedToUserId: string,
+    userId: string
+  ): Promise<Task> {
+    // Get the task
+    const taskQuery = this.db
+      .select()
+      .from(tasksTable)
+      .where(eq(tasksTable.id, taskId));
+    
+    const tasks = await this.executeSelect<Task[]>(taskQuery);
+    
+    if (!tasks || tasks.length === 0) {
+      throw new Error('Task not found');
+    }
+    
+    const task = tasks[0]!;
+    
+    // Check if trying to reassign to same user
+    if (task.assignedToUserId === newAssignedToUserId) {
+      throw new Error('Task is already assigned to this user');
+    }
+    
+    // LAYER 1: Task Access Authorization (same as updateTaskStatus)
+    let isAuthorized = false;
+    
+    // Path 1: User is task owner
+    if (task.assignedToUserId === userId) {
+      isAuthorized = true;
+    }
+    
+    // Path 2: User is manager of task owner
+    if (!isAuthorized) {
+      const assignedUserQuery = this.db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, task.assignedToUserId));
+      
+      const assignedUsers = await this.executeSelect<User[]>(assignedUserQuery);
+      
+      if (assignedUsers && assignedUsers.length > 0) {
+        const assignedUser = assignedUsers[0]!;
+        if (assignedUser.managerId === userId) {
+          isAuthorized = true;
+        }
+      }
+    }
+    
+    if (!isAuthorized) {
+      throw new Error('User is not authorized to reassign this task');
+    }
+    
+    // LAYER 2: Target User Eligibility (role-based)
+    
+    // Fetch requester user record (to get role and managerId)
+    const requesterQuery = this.db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, userId));
+    
+    const requesters = await this.executeSelect<User[]>(requesterQuery);
+    
+    if (!requesters || requesters.length === 0) {
+      throw new Error('Requester user not found');
+    }
+    
+    const requester = requesters[0]!;
+    
+    // Fetch target user record
+    const targetUserQuery = this.db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, newAssignedToUserId));
+    
+    const targetUsers = await this.executeSelect<User[]>(targetUserQuery);
+    
+    if (!targetUsers || targetUsers.length === 0) {
+      throw new Error('Target user not found');
+    }
+    
+    const targetUser = targetUsers[0]!;
+    
+    // Check eligibility based on requester role
+    if (requester.role === 'manager') {
+      // Manager: target must be a direct report
+      if (targetUser.managerId !== userId) {
+        throw new Error('Target user is not a direct report of the manager');
+      }
+    } else if (requester.role === 'ic') {
+      // IC: target must be a peer (same manager)
+      if (!requester.managerId) {
+        throw new Error('IC without a manager cannot reassign tasks');
+      }
+      if (targetUser.managerId !== requester.managerId) {
+        throw new Error('Target user is not a peer (different manager)');
+      }
+    } else {
+      throw new Error('Invalid user role');
+    }
+    
+    // Update task assignedToUserId
+    const updateQuery = this.db
+      .update(tasksTable)
+      .set({ assignedToUserId: newAssignedToUserId })
+      .where(eq(tasksTable.id, taskId))
+      .returning();
+    
+    const result = await this.executeUpdate<Task[]>(updateQuery);
+    
+    if (!result || result.length === 0) {
+      throw new Error('Failed to reassign task');
     }
     
     return result[0]!;
