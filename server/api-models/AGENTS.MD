@@ -4,7 +4,7 @@
 
 ### Zod Schema Requirements
 
-1. **Always use Zod schemas** for all API request and response models
+1. **Always use Zod V4 schemas** for all API request and response models. **IMPORTANT: USE ZOD V4**
 2. **Export both the schema and the inferred type**:
    ```typescript
    import { z } from 'zod';

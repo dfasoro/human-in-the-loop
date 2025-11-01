@@ -73,6 +73,10 @@ WORKFLOW: Create Todo Service
    - **Business Requirements**: What the entity does
    - **Fields**: List all fields with types and constraints
    - **Operations List**: High-level list of operations (CREATE, READ, UPDATE, DELETE, LIST, custom operations)
+     - **IMPORTANT**: Follow Operation Design Principles (see below)
+     - Each operation should have single, clear behavior
+     - Avoid mode-switching parameters
+     - Create separate operations for different behaviors
    - **User Scoping**: Is data user-specific? (yes/no)
    - **Relationships**: Links to other entities
    - **Global Constraints**: Entity-wide rules
@@ -115,10 +119,15 @@ Users can manage their personal todo items with full CRUD operations.
 ## Operations List
 1. createTodo - Create a new todo
 2. getTodoById - Get a single todo by ID
-3. listTodos - List all user's todos
-4. updateTodo - Update an existing todo
-5. deleteTodo - Delete a todo
-6. toggleComplete - Toggle completion status (custom operation)
+3. listTodos - List all active user's todos (can filter by completed, dueDate)
+4. listArchivedTodos - List archived todos (separate operation per design principles)
+5. updateTodo - Update an existing todo
+6. deleteTodo - Soft delete a todo (marks as deleted)
+7. archiveTodo - Archive a completed todo
+8. unarchiveTodo - Restore an archived todo
+
+**Note**: Separate operations for archived todos instead of `listTodos(includeArchived)` 
+to follow Operation Design Principles - behavior should not change based on parameters.
 
 ## User Scoping
 YES - All operations are user-scoped
@@ -131,6 +140,125 @@ YES - All operations are user-scoped
 - Deleted todos cannot be recovered
 - Title cannot be empty
 ```
+
+---
+
+## 📐 Operation Design Principles
+
+**CRITICAL**: Follow these principles when defining operations to ensure clean, maintainable APIs.
+
+### Principle 1: Single Behavior per Operation
+
+**Rule**: Input parameters MUST NOT fundamentally change the behavior of an operation.
+
+**Why**: Operations with mode-switching parameters become unpredictable, hard to test, and violate SRP.
+
+**✅ Good Examples**:
+
+```
+Operation: listTodos
+Parameters: completed (filter), limit, offset
+Behavior: Always returns a list of todos, filters refine results
+
+Operation: listArchivedTodos  
+Parameters: limit, offset
+Behavior: Always returns archived todos specifically
+```
+
+**❌ Bad Examples**:
+
+```
+Operation: listTodos
+Parameters: includeArchived (boolean)
+Problem: Changes fundamental behavior - should be separate operation
+Solution: Create "listArchivedTodos" operation
+
+Operation: getTodo
+Parameters: includeDeleted (boolean)
+Problem: Resurrection behavior changes core operation
+Solution: Create "getDeletedTodo" operation if needed
+
+Operation: updateTodo
+Parameters: force (boolean) - bypasses validation
+Problem: Security and validation behavior changes
+Solution: Never do this; validation must be consistent
+```
+
+### Principle 2: Filter vs Behavior Change
+
+**Filters** refine results within the same behavior:
+- ✅ `completed=true` (filters todos by completion status)
+- ✅ `priority=high` (filters todos by priority)
+- ✅ `dueDate=2025-11-01` (filters todos by date)
+- ✅ `search=groceries` (filters todos by text search)
+
+**Behavior Changes** require separate operations:
+- ❌ `includeArchived=true` → Should be `listArchivedTodos()`
+- ❌ `type=deleted` → Should be `listDeletedTodos()`
+- ❌ `mode=admin` → Should be `adminListTodos()`
+- ❌ `format=csv` → Should be `exportTodosAsCsv()`
+
+### Principle 3: When to Create Separate Operations
+
+Create a separate operation when:
+
+1. **Different Authorization**: Operation requires different permissions
+   ```
+   listTodos() - user sees own todos
+   adminListAllTodos() - admin sees all users' todos
+   ```
+
+2. **Different Data Source**: Operation reads from different table/store
+   ```
+   listTodos() - reads from todos table
+   listArchivedTodos() - reads from archived_todos table
+   ```
+
+3. **Different Business Logic**: Operation has fundamentally different rules
+   ```
+   createTodo() - standard validation
+   createRecurringTodo() - additional recurrence logic
+   ```
+
+4. **Different Response Structure**: Operation returns different shape
+   ```
+   getTodo() - returns single todo
+   getTodoWithHistory() - returns todo + change history
+   ```
+
+5. **Different Side Effects**: Operation triggers different actions
+   ```
+   updateTodo() - updates record
+   updateAndNotifyTodo() - updates + sends notifications
+   ```
+
+### Principle 4: Operation Naming Clarity
+
+Operation names should make behavior obvious:
+
+**✅ Clear Names**:
+- `listTodos` - lists active todos
+- `listArchivedTodos` - lists archived todos
+- `listDeletedTodos` - lists soft-deleted todos
+- `searchTodos` - full-text search across todos
+- `getTodoWithComments` - includes related data
+
+**❌ Unclear Names**:
+- `listTodos(includeArchived)` - behavior depends on parameter
+- `getTodo(mode)` - unclear what modes exist
+- `updateTodo(force)` - force what? Scary!
+
+### Validation Checklist
+
+When defining operations, ask:
+
+- [ ] Does this parameter change what the operation fundamentally does?
+- [ ] Would I need different tests for different parameter values?
+- [ ] Does this parameter bypass security or validation?
+- [ ] Would this be clearer as two separate operations?
+- [ ] Is the operation name still accurate with this parameter?
+
+**If you answered YES to any question above, create separate operations.**
 
 ---
 
@@ -152,6 +280,8 @@ YES - All operations are user-scoped
 
 **Execution**:
 For each operation in the Operations List:
+
+**IMPORTANT**: Apply Operation Design Principles (see above) when creating operation requirements.
 
 1. Create `requirements/{entity}-{operation}-requirements.md`
 2. Document (following Operation Requirements format):
@@ -751,8 +881,43 @@ Final Integration Report ✅ (Human Approval)
 7. Verify all side effects are handled
 8. Create integration trace diagram
 
+9. **Create Business Rules Verification Table**
+
+   For each business rule in the operation requirements, verify it has corresponding code enforcement:
+
+   **Template:**
+   ```
+   | Business Rule (from Requirements) | Code Location | Verified |
+   |-----------------------------------|---------------|----------|
+   | [Copy rule from requirements]     | [File:method] | ✅/❌    |
+   ```
+
+   **Process:**
+   - a. Open operation requirements document
+   - b. Copy each rule from "Business Rules" section
+   - c. Search codebase for enforcement (Models/Service/Repository)
+   - d. Mark ✅ if enforced, ❌ if missing
+   - e. **If any ❌ exists**: Implement the missing rule before proceeding
+
+   **Common locations for rules:**
+   - **Validation rules** (format, length, required) → API Models (Zod schemas)
+   - **Authorization rules** (who can access/modify) → Repository (database queries) or Service (logic checks)
+   - **Business logic** (status transitions, calculations) → Service layer
+   - **Data constraints** (uniqueness, references) → Database schema or Repository
+   - **Side effects** (notifications, logging) → Service layer
+
+   **Example:**
+   ```
+   | Business Rule | Code Location | Verified |
+   |---------------|---------------|----------|
+   | title max 200 chars | taskModels.ts:65 | ✅ |
+   | Manager can only assign to direct reports | TaskRepository.assignTaskToUser:435 | ✅ |
+   | userId must exist in users table | TaskRepository.assignTaskToUser:429 | ✅ |
+   ```
+
 **Output Artifacts**:
 - Integration report (operation trace through all layers)
+- Business Rules Verification Table
 
 **Self-Confirmation Checklist**:
 - [ ] Operation requirements exist and approved
@@ -764,7 +929,8 @@ Final Integration Report ✅ (Human Approval)
 - [ ] Naming conventions consistent
 - [ ] User scoping consistent across layers
 - [ ] TypeScript compiles with no errors
-- [ ] All business rules implemented
+- [ ] **Business Rules Verification Table created**
+- [ ] **All business rules have code enforcement (no ❌ in table)**
 - [ ] All invariants satisfied
 
 **Human Approval Required**: ✅ YES
@@ -894,6 +1060,8 @@ This is the **implementation workflow** (can be used standalone OR called by "Cr
 5. **STEP A7**: Integration check
    - Trace operation through all layers
    - Verify naming consistency
+   - **Create Business Rules Verification Table**
+   - Ensure all business rules have code enforcement (no ❌ in table)
    - Present integration report
    - If standalone: wait for human approval ✅
    - If called by Create Service: mark complete and continue
