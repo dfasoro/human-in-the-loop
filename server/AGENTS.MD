@@ -28,6 +28,7 @@ This system uses a **multi-step workflow with input invariants** to ensure 100% 
 3. **Performs Self-Confirmation** to verify correctness
 4. **Requires Human Approval** at designated checkpoints
 5. **Produces Artifacts** that become invariants for downstream steps
+6. **Records Progress** in implementation plan for restartability
 
 ### Core Principles
 
@@ -35,6 +36,202 @@ This system uses a **multi-step workflow with input invariants** to ensure 100% 
 - **100% Accuracy**: Invariants must be satisfied; self-confirmation prevents errors
 - **Idempotent Steps**: Steps can be re-run if invariants change
 - **Explicit Dependencies**: Each step declares its required inputs
+- **Memory & Restartability**: All work is tracked, workflows can resume from interruption
+
+---
+
+## 📝 Implementation Plan System
+
+### Purpose
+
+Every workflow execution creates an **implementation plan** that tracks all tasks, enabling:
+- ✅ Resume interrupted workflows
+- ✅ Skip completed work
+- ✅ Track progress across sessions
+- ✅ Audit trail of what was done
+- ✅ Parallel workflows without conflicts
+
+### File Structure
+
+```
+implementation-plans/
+├── {timestamp}-implementation-plan.md       # Task tracking
+└── {timestamp}-implementation-notes.md      # Execution details
+```
+
+**Timestamp Format**: `YYYYMMDD-HHmmss` (e.g., `20251101-143022`)
+
+### Implementation Plan Format
+
+```markdown
+# Implementation Plan: {Workflow Name}
+{Implementation Details from Prompt}
+
+**Plan ID**: {timestamp}
+**Created**: {ISO datetime}
+**Workflow**: Create {Entity} Service | Add {Operation} to {Entity} Service
+**Status**: In Progress | Completed | Failed
+
+---
+
+## Tasks
+
+### High-Level Tasks
+
+- [ ] 1. Create Service Requirements
+- [ ] 2. Decompose into Operation Requirements  
+- [ ] 3. Create Base Service Structure
+- [ ] 4. Implement Operations
+
+### Detailed Tasks
+
+#### Service Requirements (Task 1)
+- [ ] 1.1 Create requirements/{entity}-requirements.md
+- [ ] 1.2 Document entity name, fields, operations list
+- [ ] 1.3 Present to human for approval
+- [X] 1.4 Human approved ✅
+  > Approved with 5 operations: createTodo, getTodoById, listTodos, updateTodo, deleteTodo
+
+#### Operation Requirements (Task 2)
+- [ ] 2.1 Create requirements/{entity}-createTodo-requirements.md
+- [ ] 2.2 Create requirements/{entity}-getTodoById-requirements.md
+- [ ] 2.3 Create requirements/{entity}-listTodos-requirements.md
+- [ ] 2.4 Create requirements/{entity}-updateTodo-requirements.md
+- [ ] 2.5 Create requirements/{entity}-deleteTodo-requirements.md
+- [ ] 2.6 Present all operation requirements for batch approval
+- [ ] 2.7 Human approved batch ✅
+
+#### Base Service Structure (Task 3)
+- [ ] 3.1 Create todosTable in schema.ts
+- [ ] 3.2 Export Todo and TodoInsert types
+- [ ] 3.3 Verify compilation
+
+#### Implement Operations (Task 4)
+
+##### Operation: createTodo (Task 4.1)
+- [ ] 4.1.1 Update API models (CreateTodoRequest/Response)
+- [ ] 4.1.2 Add createTodoForUser to repository
+- [ ] 4.1.3 Add createTodoForUser to service
+- [ ] 4.1.4 Create POST /todos route
+- [ ] 4.1.5 Integration check
+
+##### Operation: getTodoById (Task 4.2)
+- [ ] 4.2.1 Update API models (reuse TodoResponse)
+- [ ] 4.2.2 Add getTodoByIdForUser to repository
+- [ ] 4.2.3 Add getTodoByIdForUser to service
+- [ ] 4.2.4 Create GET /todos/[id] route
+- [ ] 4.2.5 Integration check
+
+... (continues for all operations)
+
+---
+
+## Notes
+
+See {timestamp}-implementation-notes.md for detailed execution notes.
+
+---
+
+## Summary
+
+**Total Tasks**: 47
+**Completed**: 4
+**Remaining**: 43
+**Progress**: 8.5%
+```
+
+### Implementation Notes Format
+
+```markdown
+# Implementation Notes: {Workflow Name}
+
+**Plan ID**: {timestamp}
+**Created**: {ISO datetime}
+
+---
+
+## Task 1.4: Human Approval Received
+
+**Timestamp**: 2025-11-01T14:32:15Z
+**Status**: Completed ✅
+
+Human approved service requirements with 5 operations.
+
+---
+
+## Task 3.1: Created todosTable
+
+**Timestamp**: 2025-11-01T14:35:42Z
+**Status**: Completed ✅
+
+Created todosTable in schema.ts with UUID id, title, description, completed, dueDate, userId, timestamps.
+
+---
+
+## Task 4.1.2: Added createTodoForUser to Repository
+
+**Timestamp**: 2025-11-01T14:38:21Z
+**Status**: Completed ✅
+
+Added createTodoForUser method to TodoRepository. Uses executeInsertForUser base method.
+
+---
+```
+
+### Workflow Integration
+
+#### Starting New Workflow
+
+1. **Check for Plan ID**: User request includes plan ID?
+   - **NO**: Create new plan → Generate timestamp ID
+   - **YES**: Load existing plan → Resume from last incomplete task
+
+2. **Create/Load Plan**:
+   ```
+   If NEW:
+     - Create implementation-plans/{timestamp}-implementation-plan.md
+     - Create implementation-plans/{timestamp}-implementation-notes.md
+     - Write initial task structure
+   
+   If RESUME:
+     - Read implementation-plans/{planId}-implementation-plan.md
+     - Identify first incomplete task ([ ])
+     - Continue from that task
+   ```
+
+3. **Update Plan Throughout Execution**:
+   - Before starting task: Mark as in progress (add ⏳ emoji)
+   - After completing task: Mark complete [X], add 1-3 sentence summary
+   - When discovering subtasks: Append to plan with sub-IDs
+   - After human approval: Note approval in plan
+   - On failure: Mark task as failed [!], note reason
+
+#### Task ID Scheme
+
+- **Top-level tasks**: 1, 2, 3, 4...
+- **Sub-tasks**: 1.1, 1.2, 1.3...
+- **Sub-sub-tasks**: 1.1.1, 1.1.2, 1.1.3...
+- **Dynamic tasks**: Append to end of relevant section with next available ID
+
+#### Resuming Workflow
+
+**User Request**: "Resume workflow {planId}"
+
+**Agent Actions**:
+1. Load `implementation-plans/{planId}-implementation-plan.md`
+2. Parse all tasks and their status
+3. Find first `[ ]` (incomplete) task
+4. Validate all prerequisite tasks are `[X]` (complete)
+5. Resume execution from incomplete task
+6. Continue updating plan as normal
+
+**If all tasks complete**: Report success, no action needed
+
+**If plan not found**: Error, ask user to verify plan ID
+
+---
+
+## 📋 Workflow: Create API Service (WITH MEMORY)
 
 ---
 
@@ -59,14 +256,97 @@ WORKFLOW: Create Todo Service
 
 ---
 
+## STEP 0: Initialize Implementation Plan
+
+**Purpose**: Create or load implementation plan for tracking and restartability
+
+**Input Invariants**: NONE (Starting point)
+
+**Execution**:
+
+1. **Check for Plan ID in user request**:
+   - Extract plan ID from request (format: `YYYYMMDD-HHmmss`)
+   - Examples: "Create a Todo Service", "Resume workflow 20251101-143022"
+
+2. **If NO Plan ID (New Workflow)**:
+   - Generate timestamp ID: `YYYYMMDD-HHmmss` (current time)
+   - Create `implementation-plans/{timestamp}-implementation-plan.md`
+   - Create `implementation-plans/{timestamp}-implementation-notes.md`
+   - Write initial plan structure:
+     ```markdown
+     # Implementation Plan: Create {Entity} Service
+     
+     **Plan ID**: {timestamp}
+     **Created**: {ISO datetime}
+     **Workflow**: Create {Entity} Service
+     **Status**: In Progress
+     
+     ---
+     
+     ## Tasks
+     
+     ### High-Level Tasks
+     - [ ] 1. Create Service Requirements
+     - [ ] 2. Decompose into Operation Requirements
+     - [ ] 3. Create Base Service Structure
+     - [ ] 4. Implement Operations
+     - [ ] 5. Final Integration Report
+     
+     (Detailed tasks will be added as workflow progresses)
+     ```
+   - Report plan ID to user: "📋 Plan ID: {timestamp}"
+   - Continue to STEP 1
+
+3. **If Plan ID Provided (Resume Workflow)**:
+   - Load `implementation-plans/{planId}-implementation-plan.md`
+   - Parse all tasks and their completion status
+   - Identify first incomplete task `[ ]`
+   - Verify prerequisites are complete
+   - Report: "📋 Resuming from Task {task-id}: {task-description}"
+   - **Jump to that task** (skip already completed steps)
+   - If all tasks complete: Report success, exit workflow
+
+4. **If Plan ID Invalid**:
+   - Report error: "❌ Plan ID '{planId}' not found"
+   - List available plans in `implementation-plans/` directory
+   - Exit workflow
+
+**Output Artifacts**:
+- `implementation-plans/{timestamp}-implementation-plan.md` (created or loaded)
+- `implementation-plans/{timestamp}-implementation-notes.md` (created or loaded)
+- Plan ID communicated to user
+
+**Self-Confirmation Checklist**:
+- [ ] Plan ID generated (new) or loaded (resume)
+- [ ] Plan files exist in implementation-plans/ directory
+- [ ] Plan structure is valid markdown with task checkboxes
+- [ ] User is informed of plan ID
+
+**Human Approval Required**: ❌ NO
+
+---
+
 ## STEP 1: Create Service Requirements Document
 
 **Purpose**: Document high-level service requirements and identify operations
 
-**Input Invariants**: NONE (Starting point)
-- Request: High-level description from user (e.g., "Create a Todo Service")
+**Input Invariants**: REQUIRED
+- ✅ Implementation plan exists and is initialized
 
 **Execution**:
+
+**First, update implementation plan**:
+- Mark Task 1 as in progress: `- [⏳] 1. Create Service Requirements`
+- Expand Task 1 with detailed subtasks:
+  ```markdown
+  #### Service Requirements (Task 1)
+  - [ ] 1.1 Create requirements/{entity}-requirements.md
+  - [ ] 1.2 Document entity, fields, operations
+  - [ ] 1.3 Present to human for approval
+  - [ ] 1.4 Human approval received ✅
+  ```
+
+**Then, execute**:
 1. Create `requirements/{entity}-requirements.md` file
 2. Document:
    - **Entity Name**: (e.g., Todo)
@@ -84,17 +364,53 @@ WORKFLOW: Create Todo Service
 **Output Artifacts**:
 - `requirements/{entity}-requirements.md`
 
+**After Completion, Update Implementation Plan**:
+
+1. Mark subtasks complete in plan:
+   ```markdown
+   - [X] 1.1 Create requirements/{entity}-requirements.md
+     > Created todo-requirements.md with 8 fields and 8 operations
+   - [X] 1.2 Document entity, fields, operations
+     > Documented Todo entity with user scoping and archive behavior
+   - [X] 1.3 Present to human for approval
+     > Presented requirements document
+   ```
+
+2. Add note to implementation notes file:
+   ```markdown
+   ## Task 1.3: Service Requirements Presented
+   
+   **Timestamp**: {ISO datetime}
+   **Status**: Awaiting Approval ⏸️
+   
+   Created todo-requirements.md with Todo entity definition.
+   ```
+
+3. After human approval, mark final subtask complete:
+   ```markdown
+   - [X] 1.4 Human approval received ✅
+     > Approved on {datetime}. Proceeding to operation requirements.
+   ```
+
+4. Mark high-level Task 1 complete:
+   ```markdown
+   - [X] 1. Create Service Requirements
+   ```
+
 **Self-Confirmation Checklist**:
 - [ ] Entity name clearly defined
 - [ ] All fields documented with types
 - [ ] Operations list complete (CRUD + custom)
 - [ ] User scoping explicitly stated
 - [ ] Relationships documented
+- [ ] **Implementation plan updated with completion status**
+- [ ] **Implementation notes updated**
 
 **Human Approval Required**: ✅ YES
 - Agent MUST present service requirements to human
 - Agent MUST wait for explicit approval before proceeding
 - If changes requested, update requirements and re-confirm
+- Agent MUST update plan after receiving approval
 
 **Example Service Requirements Document**:
 ```markdown
@@ -549,6 +865,125 @@ Final Integration Report ✅ (Human Approval)
 6. **Testability**: Each operation can be tested independently
 7. **Rollback**: Can regenerate individual operations without rebuilding service
 
+---
+
+## 📋 Workflow: Add Operation to Existing Service (WITH MEMORY)
+
+### Example: "Add shareTodo operation to Todo Service"
+
+This workflow adds a single new operation to an existing service. It can be triggered:
+- **Standalone**: User explicitly requests a new operation
+- **Delegated**: Called by "Create Service" workflow for each operation
+
+### Workflow Steps
+
+```
+WORKFLOW: Add shareTodo Operation
+├─ STEP A0: Initialize/Resume Implementation Plan
+├─ STEP A1: Create Operation Requirements (if standalone)
+├─ STEP A2: Update Database Schema (if needed)
+├─ STEP A3: Update API Models
+├─ STEP A4: Update Repository
+├─ STEP A5: Update Service
+├─ STEP A6: Update Routes
+└─ STEP A7: Integration Check
+```
+
+**Key Principle**: This workflow is reusable for both standalone additions and as a sub-workflow.
+
+---
+
+## STEP A0: Initialize/Resume Implementation Plan (Add Operation)
+
+**Purpose**: Create or load implementation plan for tracking this operation addition
+
+**Input Invariants**: NONE (Starting point for standalone) OR inherited from parent workflow
+
+**Execution**:
+
+1. **Check Context**:
+   - Is this a standalone request? (e.g., "Add shareTodo operation to Todo Service")
+   - Or delegated from "Create Service" workflow? (operation is part of service creation)
+
+2. **If STANDALONE (New Plan)**:
+   - Check for Plan ID in user request
+   - **If NO Plan ID**: Generate timestamp ID: `YYYYMMDD-HHmmss`
+   - Create `implementation-plans/{timestamp}-implementation-plan.md`
+   - Create `implementation-plans/{timestamp}-implementation-notes.md`
+   - Write initial plan structure:
+     ```markdown
+     # Implementation Plan: Add {Operation} to {Entity} Service
+     
+     **Plan ID**: {timestamp}
+     **Created**: {ISO datetime}
+     **Workflow**: Add {Operation} to {Entity} Service
+     **Status**: In Progress
+     
+     ---
+     
+     ## Tasks
+     
+     ### High-Level Tasks
+     - [ ] A1. Create Operation Requirements
+     - [ ] A2. Update Database Schema (if needed)
+     - [ ] A3. Update API Models
+     - [ ] A4. Update Repository
+     - [ ] A5. Update Service
+     - [ ] A6. Update Routes
+     - [ ] A7. Integration Check
+     
+     (Detailed tasks will be added as workflow progresses)
+     ```
+   - Report plan ID to user: "📋 Plan ID: {timestamp}"
+   - Continue to STEP A1
+
+3. **If STANDALONE (Resume)**:
+   - Load `implementation-plans/{planId}-implementation-plan.md`
+   - Parse all tasks and their completion status
+   - Identify first incomplete task `[ ]`
+   - Report: "📋 Resuming from Task A{n}: {task-description}"
+   - **Jump to that task** (skip already completed steps)
+   - If all tasks complete: Report success, exit workflow
+
+4. **If DELEGATED (Sub-workflow)**:
+   - **Inherit parent plan ID** from "Create Service" workflow
+   - Load parent's `implementation-plans/{parentPlanId}-implementation-plan.md`
+   - Find current operation's task section (e.g., Task 4.1 for createTodo)
+   - Mark operation task as in progress: `- [⏳] 4.1 Operation: createTodo`
+   - Expand with detailed subtasks if not already present:
+     ```markdown
+     ##### Operation: createTodo (Task 4.1)
+     - [ ] 4.1.1 Skip A1 (requirements exist)
+     - [ ] 4.1.2 Update database schema (A2)
+     - [ ] 4.1.3 Update API models (A3)
+     - [ ] 4.1.4 Update repository (A4)
+     - [ ] 4.1.5 Update service (A5)
+     - [ ] 4.1.6 Update routes (A6)
+     - [ ] 4.1.7 Integration check (A7)
+     ```
+   - Continue to STEP A1 (or A2 if A1 should be skipped)
+
+5. **If Plan ID Invalid**:
+   - Report error: "❌ Plan ID '{planId}' not found"
+   - List available plans
+   - Exit workflow
+
+**Output Artifacts**:
+- `implementation-plans/{timestamp}-implementation-plan.md` (created, loaded, or inherited)
+- `implementation-plans/{timestamp}-implementation-notes.md` (created, loaded, or inherited)
+- Plan ID communicated to user (if standalone)
+
+**Self-Confirmation Checklist**:
+- [ ] Context determined (standalone vs. delegated)
+- [ ] Plan ID generated, loaded, or inherited
+- [ ] Plan files exist or parent plan accessible
+- [ ] Starting point determined (A1 or later)
+- [ ] User informed of plan ID (if standalone)
+
+**Human Approval Required**: ❌ NO
+
+---
+
 ## STEP A1: Create Operation Requirements Document
 
 **Purpose**: Document the new operation's requirements
@@ -587,6 +1022,47 @@ Final Integration Report ✅ (Human Approval)
 **Output Artifacts**:
 - `requirements/{entity}-{operation}-requirements.md`
 
+**After Completion, Update Implementation Plan**:
+
+**If STANDALONE**:
+1. Mark subtasks complete in plan:
+   ```markdown
+   - [X] A1.1 Verify base service exists
+     > Verified Todo service has schema, repository, service, and routes
+   - [X] A1.2 Create requirements/{entity}-{operation}-requirements.md
+     > Created todo-shareTodo-requirements.md with POST endpoint
+   - [X] A1.3 Present to human for approval
+     > Presented operation requirements
+   ```
+
+2. Add note to implementation notes file:
+   ```markdown
+   ## Task A1.3: Operation Requirements Presented
+   
+   **Timestamp**: {ISO datetime}
+   **Status**: Awaiting Approval ⏸️
+   
+   Created shareTodo operation requirements for Todo service.
+   ```
+
+3. After human approval, mark final subtask complete:
+   ```markdown
+   - [X] A1.4 Human approval received ✅
+     > Approved on {datetime}. Proceeding to schema update.
+   ```
+
+4. Mark high-level Task A1 complete:
+   ```markdown
+   - [X] A1. Create Operation Requirements
+   ```
+
+**If DELEGATED** (Skip A1):
+- Mark subtask complete in parent plan:
+  ```markdown
+  - [X] 4.1.1 Skip A1 (requirements exist)
+    > Requirements already created and approved in STEP 2
+  ```
+
 **Self-Confirmation Checklist**:
 - [ ] Base service existence verified
 - [ ] Operation name clearly defined
@@ -596,11 +1072,15 @@ Final Integration Report ✅ (Human Approval)
 - [ ] Authorization rules clear
 - [ ] Business rules complete
 - [ ] New database fields identified (if any)
+- [ ] **Implementation plan updated with completion status**
+- [ ] **Implementation notes updated (if standalone)**
 
-**Human Approval Required**: ✅ YES
-- Agent MUST present operation requirements to human
-- Agent MUST wait for explicit approval
+**Human Approval Required**: ✅ YES (if standalone) | ⏭️ SKIP (if delegated, approval already received)
+- Agent MUST present operation requirements to human (if standalone)
+- Agent MUST wait for explicit approval (if standalone)
 - If changes requested, update and re-confirm
+- Agent MUST update plan after receiving approval
+- If delegated, skip this step entirely (requirements approved in STEP 2)
 
 ---
 
@@ -919,6 +1399,62 @@ Final Integration Report ✅ (Human Approval)
 - Integration report (operation trace through all layers)
 - Business Rules Verification Table
 
+**After Completion, Update Implementation Plan**:
+
+**If STANDALONE**:
+1. Mark all integration check subtasks complete:
+   ```markdown
+   - [X] A7.1 Trace operation through all layers
+     > Verified flow: Route → Service → Repository → Database
+   - [X] A7.2 Verify naming consistency
+     > All methods follow {operation}{Entity}ForUser pattern
+   - [X] A7.3 Create Business Rules Verification Table
+     > All 5 business rules have code enforcement
+   - [X] A7.4 Present integration report
+     > Presented complete report to human
+   ```
+
+2. Add note to implementation notes:
+   ```markdown
+   ## Task A7.4: Integration Check Complete
+   
+   **Timestamp**: {ISO datetime}
+   **Status**: Awaiting Approval ⏸️
+   
+   Operation shareTodo fully integrated. All layers traced. Business rules verified.
+   ```
+
+3. After human approval, mark final subtask and workflow complete:
+   ```markdown
+   - [X] A7.5 Human approval received ✅
+     > Approved on {datetime}. Operation deployment ready.
+   - [X] A7. Integration Check
+   ```
+
+4. Update plan status:
+   ```markdown
+   **Status**: Completed
+   **Progress**: 100%
+   ```
+
+**If DELEGATED**:
+1. Mark operation complete in parent plan:
+   ```markdown
+   - [X] 4.1.7 Integration check (A7)
+     > createTodo operation fully integrated and verified
+   - [X] 4.1 Operation: createTodo
+   ```
+
+2. Add note to parent implementation notes:
+   ```markdown
+   ## Task 4.1.7: Integration Check for createTodo
+   
+   **Timestamp**: {ISO datetime}
+   **Status**: Completed ✅
+   
+   createTodo operation complete. All layers integrated, business rules verified. Continuing to next operation.
+   ```
+
 **Self-Confirmation Checklist**:
 - [ ] Operation requirements exist and approved
 - [ ] Database changes applied (if needed)
@@ -932,12 +1468,16 @@ Final Integration Report ✅ (Human Approval)
 - [ ] **Business Rules Verification Table created**
 - [ ] **All business rules have code enforcement (no ❌ in table)**
 - [ ] All invariants satisfied
+- [ ] **Implementation plan updated with completion status**
+- [ ] **Implementation notes updated**
 
-**Human Approval Required**: ✅ YES
+**Human Approval Required**: ✅ YES (if standalone) | ❌ NO (if delegated, continue to next operation)
 - Present integration report
 - Show operation trace
+- Show Business Rules Verification Table
 - Confirm implementation is complete
-- Human can test or request changes
+- Human can test or request changes (if standalone)
+- If delegated, no approval needed, just mark complete and continue
 
 ---
 
@@ -997,14 +1537,55 @@ After each step, agent MUST:
 
 ---
 
+## 📐 General Pattern: Implementation Plan Updates
+
+**EVERY STEP must follow this pattern**:
+
+### Before Step Execution
+1. Load implementation plan
+2. Check if step is already complete (has [X])
+3. If complete: Skip to next step
+4. If incomplete: Mark as in progress [⏳]
+5. Add/expand detailed subtasks if not already present
+
+### During Step Execution
+1. As each subtask completes, mark [X] with 1-3 sentence summary
+2. Add entries to implementation notes file
+3. If human interaction required, mark as awaiting [⏸️]
+
+### After Step Completion
+1. Mark all subtasks as [X]
+2. Mark high-level task as [X]
+3. Update progress percentage in plan summary
+4. Write completion note to notes file
+5. Save both plan and notes files
+
+### On Failure
+1. Mark task as failed [!]
+2. Add detailed error to notes file
+3. Halt workflow
+4. Report to human with plan ID for resume
+
+---
+
 ## 🎓 Agent Execution Instructions
 
 ### For "Create {Entity} Service":
 
 This is now an **orchestration workflow** that delegates to "Add Operation" workflow:
 
+**STEP 0**: Initialize or resume implementation plan
+   - Generate plan ID or load existing
+   - Create/verify plan files
+   - Identify starting point
+   - Report plan ID to user: "📋 Plan ID: {timestamp}"
+
 1. **STEP 1**: Create service requirements document
+   - Update plan with detailed subtasks
+   - Execute step
+   - Update plan after each subtask
    - Wait for human approval ✅
+   - Mark complete in plan
    
 2. **STEP 2**: Decompose into operation requirements
    - Create one requirements document per operation
@@ -1036,20 +1617,29 @@ This is now an **orchestration workflow** that delegates to "Add Operation" work
 
 This is the **implementation workflow** (can be used standalone OR called by "Create Service"):
 
+**STEP A0**: Initialize or resume implementation plan
+   - Determine context (standalone vs. delegated)
+   - **If standalone**: Generate plan ID or load existing, report to user: "📋 Plan ID: {timestamp}"
+   - **If delegated**: Inherit parent plan ID, expand operation task section
+   - Identify starting point (A1 or A2)
+
 1. **Pre-check**: Verify base service exists
    - Schema, types must be present
    - If standalone: HALT if service doesn't exist
    - If called by Create Service: proceed (base schema created in STEP 3)
 
 2. **STEP A1**: Create operation requirements (if standalone)
-   - If called by Create Service: **SKIP** (already done in STEP 2)
-   - If standalone: Create requirements and wait for approval ✅
+   - **If delegated**: **SKIP** (already done in STEP 2), mark 4.x.1 complete
+   - **If standalone**: Create requirements, update plan, wait for approval ✅, mark A1 complete
 
 3. **STEP A2**: Update database schema (conditional)
-   - Skip if no changes needed
+   - Update plan: Mark task in progress
+   - Skip if no changes needed, mark as skipped
    - Add fields/tables only if required by operation
+   - Update plan: Mark task complete with summary
 
 4. **STEP A3-A6**: Implement operation
+   - **For each step**: Update plan before, mark in progress, execute, mark complete
    - A3: Update API models
    - A4: Update repository (add method)
    - A5: Update service (add method)
@@ -1072,37 +1662,91 @@ This is the **implementation workflow** (can be used standalone OR called by "Cr
 - ✅ Provides granular integration check per operation
 - ✅ Can be re-run for individual operations
 
-### Execution Flow Diagram
+### Execution Flow Diagram (With Memory)
 
 ```
 "Create Todo Service"
 │
-├─ STEP 1: Service Requirements ✅ (Human Approval)
-├─ STEP 2: Operation Requirements ✅ (Batch Human Approval)
-│   ├─ createTodo requirements
-│   ├─ getTodoById requirements
-│   ├─ listTodos requirements
-│   ├─ updateTodo requirements
-│   └─ deleteTodo requirements
-├─ STEP 3: Base Schema Created
+├─ STEP 0: Initialize Plan
+│   ├─ Generate Plan ID: 20251101-143022
+│   ├─ Create implementation-plans/20251101-143022-implementation-plan.md
+│   ├─ Create implementation-plans/20251101-143022-implementation-notes.md
+│   └─ Report: "📋 Plan ID: 20251101-143022"
+│
+├─ STEP 1: Service Requirements ✅
+│   ├─ Update plan: Mark Task 1 in progress [⏳]
+│   ├─ Execute: Create requirements document
+│   ├─ Update plan: Mark Task 1.1, 1.2, 1.3 complete [X]
+│   ├─ Human Approval ✅
+│   └─ Update plan: Mark Task 1.4, Task 1 complete [X]
+│
+├─ STEP 2: Operation Requirements ✅
+│   ├─ Update plan: Mark Task 2 in progress [⏳]
+│   ├─ Execute: Create all operation requirements
+│   ├─ Update plan: Mark Task 2.1-2.5 complete [X]
+│   ├─ Batch Human Approval ✅
+│   └─ Update plan: Mark Task 2.6, 2.7, Task 2 complete [X]
+│
+├─ STEP 3: Base Schema Created ✅
+│   ├─ Update plan: Mark Task 3 in progress [⏳]
+│   ├─ Execute: Create todosTable
+│   └─ Update plan: Mark Task 3.1-3.3, Task 3 complete [X]
+│
 └─ STEP 4: Iterate Operations
     │
-    ├─ createTodo → DELEGATE → Add Operation Workflow
-    │   └─ Skip A1 → A2-A7 → Integration ✅
+    ├─ createTodo → DELEGATE
+    │   ├─ Update plan: Mark Task 4.1 in progress [⏳]
+    │   ├─ Execute: A2-A7 (Skip A1)
+    │   ├─ Update plan: Mark Task 4.1.1-4.1.5 complete [X]
+    │   └─ Update plan: Mark Task 4.1 complete [X]
     │
-    ├─ getTodoById → DELEGATE → Add Operation Workflow
-    │   └─ Skip A1 → A2-A7 → Integration ✅
+    ├─ getTodoById → DELEGATE
+    │   └─ (Same pattern, update plan throughout)
     │
-    ├─ listTodos → DELEGATE → Add Operation Workflow
-    │   └─ Skip A1 → A2-A7 → Integration ✅
+    ├─ ... (continues for all operations)
     │
-    ├─ updateTodo → DELEGATE → Add Operation Workflow
-    │   └─ Skip A1 → A2-A7 → Integration ✅
-    │
-    └─ deleteTodo → DELEGATE → Add Operation Workflow
-        └─ Skip A1 → A2-A7 → Integration ✅
+    └─ Final Integration Report ✅
+        ├─ Update plan: Mark Task 5 in progress [⏳]
+        ├─ Human Approval ✅
+        ├─ Update plan: Mark Task 5 complete [X]
+        └─ Update plan: Status = "Completed"
 
-Final Integration Report ✅ (Human Approval)
+Plan Summary Updated:
+- Total Tasks: 47
+- Completed: 47
+- Progress: 100%
 ```
 
-**Never skip steps. Never proceed without invariants satisfied. Always validate before executing.**
+### Resumption Example
+
+**Scenario**: Workflow interrupted at Task 4.3 (listTodos operation)
+
+```
+USER: "Resume workflow 20251101-143022"
+
+AGENT:
+1. Load implementation-plans/20251101-143022-implementation-plan.md
+2. Parse task statuses:
+   - Task 1: [X] Complete
+   - Task 2: [X] Complete
+   - Task 3: [X] Complete
+   - Task 4.1: [X] Complete (createTodo)
+   - Task 4.2: [X] Complete (getTodoById)
+   - Task 4.3: [ ] Incomplete (listTodos) ← RESUME HERE
+   - Task 4.4: [ ] Incomplete (updateTodo)
+   - Task 4.5: [ ] Incomplete (deleteTodo)
+
+3. Report: "📋 Resuming from Task 4.3: Implement listTodos operation"
+
+4. Continue workflow:
+   ├─ listTodos → DELEGATE → Add Operation Workflow
+   │   └─ Execute A2-A7, update plan
+   ├─ updateTodo → DELEGATE
+   │   └─ Execute A2-A7, update plan
+   └─ deleteTodo → DELEGATE
+       └─ Execute A2-A7, update plan
+
+5. Complete workflow normally
+```
+
+**Never skip steps. Never proceed without invariants satisfied. Always validate before executing. Always update implementation plan.**
