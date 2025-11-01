@@ -28,7 +28,7 @@
    }
    ```
 
-3. **Update and Delete methods MUST return void/noContent**:
+3. **Update, Patch and Delete methods MUST return void/noContent**:
    ```typescript
    // Good
    export async function PUT(event: RequestEvent) {
@@ -48,5 +48,20 @@
    }
    ```
 
-4. **Always handle errors** and return appropriate HTTP status codes
+4. **Create methods MUST return an object containing only the new entity ID**:
+   ```typescript
+   // Good
+   export async function POST(event: RequestEvent) {
+     const response = await service.createTask(id, event, userId);
+     return json({id: response.id});
+   }
+   
+   // Bad - Don't return whole response data for CREATE
+   export async function Good(event: RequestEvent) {
+     const response = await service.createTask(id, event, userId);
+     return json(response); // ❌
+   }
+   ```
+
+5. **Always handle errors** and return appropriate HTTP status codes
 

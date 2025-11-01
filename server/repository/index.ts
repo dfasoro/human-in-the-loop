@@ -1,2 +1,2 @@
-export { BaseRepository } from './BaseRepository';
+export { BaseRepository } from './BaseRepository.js';
 

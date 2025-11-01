@@ -14,7 +14,7 @@ export abstract class BaseRepository {
    * @param query - The select query to execute
    * @returns Query results
    */
-  protected async executeSelect<T>(query: any): Promise<T[]> {
+  protected async executeSelect<T>(query: any): Promise<T> {
     return await query;
   }
 
@@ -27,7 +27,7 @@ export abstract class BaseRepository {
   protected async executeSelectForUser<T>(
     query: any,
     userId: string | number
-  ): Promise<T[]> {
+  ): Promise<T> {
     // The query should be a select query builder that has a where method
     // We dynamically add the userId filter
     return await query.where(eq(query._.selectedFields.userId || 'userId', userId));
