@@ -1,0 +1,69 @@
+{
+  "plans": [
+    {
+      "planId": "20251103-024443",
+      "taskType": "CREATE_SERVICE",
+      "entity": "Task",
+      "status": "analysis_complete",
+      "createdAt": "2025-11-03T02:44:43Z",
+      "updatedAt": "2025-11-03T02:44:43Z",
+      "files": {
+        "routerAnalysis": "implementation-plans/20251103-024443.router-analysis.md",
+        "implementationPlan": null,
+        "implementationNotes": null
+      },
+      "userRequest": "Create a Task management service that allows Employees to manage their tasks. All employees can view/filter all open tasks but only users can manage their tasks i.e. create and update task status. Additionally, an employee's manager can manage their own tasks but also also manage a direct report's task i.e. create a task assigned to a report, and update a reports task's status.",
+      "metadata": {
+        "coherenceStatus": "PASS",
+        "invariantsStatus": "ALL_PASS",
+        "allowBatch": false,
+        "subtaskCount": 1
+      }
+    }
+  ],
+  "version": "1.0",
+  "description": "Registry of all workflow plans for tracking and retrieval",
+  "schema": {
+    "planId": "string - Unique identifier in YYYYMMDD-HHmmss format",
+    "taskType": "string - Detected task type (CREATE_SERVICE, ADD_OPERATION, etc.)",
+    "entity": "string - Primary entity or component name",
+    "status": "string - Current status: analysis_complete, in_progress, paused, completed, failed",
+    "createdAt": "string - ISO 8601 timestamp when plan was created",
+    "updatedAt": "string - ISO 8601 timestamp of last update",
+    "files": {
+      "routerAnalysis": "string - Path to router analysis file",
+      "implementationPlan": "string|null - Path to implementation plan file",
+      "implementationNotes": "string|null - Path to implementation notes file"
+    },
+    "userRequest": "string - Original user request",
+    "metadata": {
+      "coherenceStatus": "string - PASS/FAIL/WARNING",
+      "invariantsStatus": "string - ALL_PASS/PARTIAL_PASS/FAILED/OVERRIDDEN",
+      "allowBatch": "boolean - Whether task type allows batching",
+      "subtaskCount": "number - Number of identified subtasks"
+    }
+  },
+  "examples": [
+    {
+      "planId": "20251103-143022",
+      "taskType": "CREATE_SERVICE",
+      "entity": "Task",
+      "status": "analysis_complete",
+      "createdAt": "2025-11-03T14:30:22Z",
+      "updatedAt": "2025-11-03T14:30:22Z",
+      "files": {
+        "routerAnalysis": "implementation-plans/20251103-143022.router-analysis.md",
+        "implementationPlan": null,
+        "implementationNotes": null
+      },
+      "userRequest": "Create a Task management service",
+      "metadata": {
+        "coherenceStatus": "PASS",
+        "invariantsStatus": "ALL_PASS",
+        "allowBatch": false,
+        "subtaskCount": 5
+      }
+    }
+  ]
+}
+

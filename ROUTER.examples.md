@@ -1,415 +1,455 @@
-# Router Examples - Request Patterns and Scenarios
+# Router Examples - Delegation Patterns
 
-This file contains detailed examples for the router. **Read this file only when you need clarification on patterns** or want to see comprehensive examples.
+**Purpose**: Examples of how ROUTER.MD delegates requests to appropriate handlers.
+
+**Note**: This file shows **delegation logic only**. For detailed analysis workflow examples, see `ROUTER.NEW.examples.md`.
 
 ---
 
-## Example 1: Simple Service Creation
+## Router Architecture Overview
+
+```
+ROUTER.MD (Delegation only)
+    ├─→ No plan-id? → ROUTER.NEW.MD (analysis)
+    ├─→ Plan-id + "review"? → ROUTER.RESUME.MD (review)
+    └─→ Plan-id + "execute"? → task-types/{TASK_TYPE}.MD (execution)
+```
+
+---
+
+## Example 1: New Request → ROUTER.NEW
 
 **User Request**: "Create a Todo Service"
 
-**Router Analysis**:
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-## Task Breakdown
+📋 **DELEGATION ANALYSIS**
 
-**Root Task**: CREATE_SERVICE - Create Todo Service
-**Entity**: Todo
-**Coherence**: ✅ PASS (single task, clear entity)
+**Request**: "Create a Todo Service"
+**Plan-ID detected**: ❌ No
 
-### Task Hierarchy
+**Decision**: NEW request (no existing plan-id)
 
-1. CREATE_SERVICE: TodoService [ID: root]
-   - Dependencies: none
-   - Handler: task-types/CREATE_SERVICE.MD
-   - Subtasks:
-     - Service requirements (with human approval)
-     - Operation requirements for CRUD operations (with batch approval)
-     - Base schema creation
-     - Default CRUD operations (createTodo, getTodoById, listTodos, updateTodo, deleteTodo)
-     - Final integration (with human approval)
-
-### Execution Order
-
-**Sequential**:
-1. root (all substeps execute in order)
-
-**Total Estimated Tasks**: ~50-60 (depending on operation count)
-```
+**Delegation Target**: ROUTER.NEW.MD
 
 ---
 
-## Example 2: Service with Specific Operations
+📋 **NEW TASK REQUEST DETECTED**
 
-**User Request**: "Create a Todo Service with createTodo and updateTodo operations"
+Analyzing your request...
 
-**Router Analysis**:
-
-```markdown
-## Task Breakdown
-
-**Root Task**: CREATE_SERVICE - Create Todo Service with specified operations
-**Entity**: Todo
-**Coherence**: ✅ PASS (single service, operations are logical subtasks)
-
-### Task Hierarchy
-
-1. CREATE_SERVICE: TodoService [ID: root]
-   - Dependencies: none
-   - Handler: task-types/CREATE_SERVICE.MD
-   
-   1.1. ADD_OPERATION: createTodo [ID: 1.1]
-        - Dependencies: [root] (requires base schema)
-        - Handler: task-types/ADD_OPERATION.MD (delegated)
-        - Context: DELEGATED (will skip requirements step)
-   
-   1.2. ADD_OPERATION: updateTodo [ID: 1.2]
-        - Dependencies: [root, 1.1]
-        - Handler: task-types/ADD_OPERATION.MD (delegated)
-        - Context: DELEGATED (will skip requirements step)
-
-### Execution Order
-
-**Sequential**:
-1. root (service requirements + base schema)
-2. 1.1 (createTodo - after root)
-3. 1.2 (updateTodo - after 1.1)
-
-**Total Estimated Tasks**: ~35-40
+{ROUTER.MD ends here - delegates to ROUTER.NEW.MD}
 ```
+
+**What Happens Next**:
+- ROUTER.NEW.MD takes over
+- Runs analysis workflow (R1-R5)
+- Generates plan-id: 20251103-143022
+- Saves analysis and ends
+
+**Router's Role**: Detected new request, delegated to ROUTER.NEW.MD
 
 ---
 
-## Example 3: Add Single Operation
+## Example 2: New Request with Operation → ROUTER.NEW
 
 **User Request**: "Add shareTodo operation to Todo Service"
 
-**Router Analysis**:
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-## Task Breakdown
+📋 **DELEGATION ANALYSIS**
 
-**Root Task**: ADD_OPERATION - Add shareTodo to Todo Service
-**Entity**: Todo
-**Operation**: shareTodo
-**Coherence**: ✅ PASS (single operation, existing service)
+**Request**: "Add shareTodo operation to Todo Service"
+**Plan-ID detected**: ❌ No
 
-### Task Hierarchy
+**Decision**: NEW request (no existing plan-id)
 
-1. ADD_OPERATION: shareTodo [ID: root]
-   - Dependencies: none (service already exists)
-   - Handler: task-types/ADD_OPERATION.MD
-   - Context: STANDALONE (full workflow with approvals)
-
-### Execution Order
-
-**Sequential**:
-1. root (all ADD_OPERATION steps A1-A7)
-
-**Total Estimated Tasks**: ~7
-```
+**Delegation Target**: ROUTER.NEW.MD
 
 ---
 
-## Example 4: Batch Operations (ALLOWED)
+📋 **NEW TASK REQUEST DETECTED**
 
-**User Request**: "Add shareTodo and archiveTodo to Todo Service"
+Analyzing your request...
 
-**Router Analysis**:
+{ROUTER.MD ends here - delegates to ROUTER.NEW.MD}
+```
+
+**What Happens Next**:
+- ROUTER.NEW.MD classifies as ADD_OPERATION
+- Validates coherence, builds graph, etc.
+- Generates plan-id and saves
+
+**Router's Role**: Detected new request, delegated to ROUTER.NEW.MD
+
+---
+
+## Example 3: Review Existing Plan → ROUTER.RESUME
+
+**User Request**: "Review plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-## Task Breakdown
+📋 **DELEGATION ANALYSIS**
 
-**Root Tasks**: ADD_OPERATION (batch) - Multiple operations to Todo Service
-**Entity**: Todo
-**Operations**: shareTodo, archiveTodo
-**Coherence**: ✅ PASS (batch allowed - same task type, Allow Batch = YES, same entity)
+**Request**: "Review plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "review"
 
-### Task Hierarchy
+**Decision**: Review request for existing plan
 
-1. ADD_OPERATION: shareTodo [ID: 1]
-   - Dependencies: none (service exists)
-   - Handler: task-types/ADD_OPERATION.MD
-   - Context: STANDALONE
-   
-2. ADD_OPERATION: archiveTodo [ID: 2]
-   - Dependencies: [1] (execute after shareTodo)
-   - Handler: task-types/ADD_OPERATION.MD
-   - Context: STANDALONE
-
-### Execution Order
-
-**Sequential**:
-1. shareTodo (complete A1-A7)
-2. archiveTodo (complete A1-A7 after 1)
-
-**Why sequential?**: Even though operations are independent, all tasks execute sequentially.
-
-**Total Estimated Tasks**: ~14
-```
+**Delegation Target**: ROUTER.RESUME.MD
 
 ---
 
-## Example 5: Refactor Request
+📋 **EXISTING PLAN DETECTED**
 
-**User Request**: "Refactor TodoService to extract validation logic"
+**Plan ID**: 20251103-143022
 
-**Router Analysis**:
+Loading plan analysis...
+
+{ROUTER.MD ends here - delegates to ROUTER.RESUME.MD}
+```
+
+**What Happens Next**:
+- ROUTER.RESUME.MD loads the plan
+- Presents analysis to user
+- Offers options (execute, modify, etc.)
+
+**Router's Role**: Detected plan-id + review intent, delegated to ROUTER.RESUME.MD
+
+---
+
+## Example 4: Execute Plan → Task-Type Handler
+
+**User Request**: "Execute plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-## Task Breakdown
+📋 **DELEGATION ANALYSIS**
 
-**Root Task**: REFACTOR - Extract validation from TodoService
-**Component**: TodoService
-**Refactor Type**: EXTRACT_LOGIC
-**Coherence**: ✅ PASS (single component, clear scope)
+**Request**: "Execute plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "execute"
 
-### Task Hierarchy
-
-1. REFACTOR: TodoService validation extraction [ID: root]
-   - Dependencies: none
-   - Handler: task-types/REFACTOR.MD
-   - Refactor Type: EXTRACT_LOGIC
-
-### Execution Order
-
-**Sequential**:
-1. root (RF1-RF7 steps)
-
-**Total Estimated Tasks**: ~7
-```
+**Decision**: Execution request (NOT router responsibility)
 
 ---
 
-## Example 6: Batch Different Task Types (REJECTED)
+📋 **EXECUTION REQUEST DETECTED**
 
-**User Request**: "Create Todo Service and add shareTodo"
+**Plan ID**: 20251103-143022
 
-**Router Analysis**:
+Router analysis phase is complete. Loading task-type handler...
+
+{Load router analysis: 20251103-143022.router-analysis.md}
+{Extract task type: CREATE_SERVICE}
+
+**Task Type**: CREATE_SERVICE
+**Handler**: task-types/CREATE_SERVICE.MD
+
+{ROUTER.MD ends here - informs user, does NOT delegate}
+```
+
+**What Happens Next**:
+- Task-type handler (CREATE_SERVICE.MD) takes over
+- Execution workflow begins
+- Router is not involved
+
+**Router's Role**: Detected execution request, informed user of handler, ended workflow
+
+---
+
+## Example 5: Modify Existing Plan → ROUTER.RESUME
+
+**User Request**: "Modify plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-❌ TASK INCOHERENT
+📋 **DELEGATION ANALYSIS**
 
-**Your request**: "Create Todo Service and add shareTodo"
+**Request**: "Modify plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "modify"
 
-**Detected tasks**:
-1. CREATE_SERVICE: Todo (Task Type: CREATE_SERVICE)
-2. ADD_OPERATION: shareTodo (Task Type: ADD_OPERATION)
+**Decision**: Modification request for existing plan
 
-**Why rejected**: Different task types in batch (CREATE_SERVICE vs ADD_OPERATION)
-
-**Recommendation**:
-The operation "shareTodo" should be part of the service creation process.
-Rephrase as: "Create Todo Service with shareTodo operation"
-
-OR submit as two separate requests:
-1. "Create Todo Service"
-2. "Add shareTodo operation to Todo Service"
-```
+**Delegation Target**: ROUTER.RESUME.MD
 
 ---
 
-## Example 7: Multiple Non-Delegatable Tasks (REJECTED)
+📋 **EXISTING PLAN DETECTED**
 
-**User Request**: "Create Todo Service and User Service"
+**Plan ID**: 20251103-143022
 
-**Router Analysis**:
+Loading plan analysis...
+
+{ROUTER.MD ends here - delegates to ROUTER.RESUME.MD}
+```
+
+**What Happens Next**:
+- ROUTER.RESUME.MD loads plan
+- User specifies what to modify
+- Analysis is updated
+- Plan registry updated
+
+**Router's Role**: Detected plan-id + modify intent, delegated to ROUTER.RESUME.MD
+
+---
+
+## Example 6: Resume Execution → Task-Type Handler
+
+**User Request**: "Resume plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-❌ TASK INCOHERENT
+📋 **DELEGATION ANALYSIS**
 
-**Your request**: "Create Todo Service and User Service"
+**Request**: "Resume plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "resume" (ambiguous)
 
-**Detected tasks**:
-1. CREATE_SERVICE: Todo (Task Type: CREATE_SERVICE)
-2. CREATE_SERVICE: User (Task Type: CREATE_SERVICE)
+**Checking plan status**...
 
-**Why rejected**: 
-- Same task type (CREATE_SERVICE) but Allow Batch = NO
-- Multiple CREATE_SERVICE tasks must be done separately
-- Each service is independent and requires separate approval workflow
+{Load plan-registry.json}
+{Find plan 20251103-143022}
+{Status: "in_progress"}
 
-**Batch Rule**: CREATE_SERVICE has Allow Batch = NO and cannot be batched.
-
-**Recommendation**:
-Submit as separate requests:
-1. "Create Todo Service"
-2. "Create User Service"
-```
+**Decision**: Execution resumption (NOT router responsibility)
 
 ---
 
-## Example 8: Mixed Concerns (REJECTED)
+📋 **RESUME EXECUTION DETECTED**
 
-**User Request**: "Add deleteTodo and implement observability"
+**Plan ID**: 20251103-143022
+**Current Status**: in_progress
 
-**Router Analysis**:
+This plan is already in execution. Loading task-type RESUME workflow...
+
+{Load implementation plan}
+{Extract task type: CREATE_SERVICE}
+{Identify current task: Task 4.3}
+
+**Task Type**: CREATE_SERVICE
+**Handler**: task-types/CREATE_SERVICE.RESUME.MD
+
+Resuming from: Task 4.3 - {task description}
+
+{ROUTER.MD ends here - informs user, does NOT delegate}
+```
+
+**What Happens Next**:
+- Task-type RESUME handler takes over
+- Finds incomplete tasks
+- Continues execution
+
+**Router's Role**: Detected resume request with in_progress status, informed user of handler, ended
+
+---
+
+## Example 7: Ambiguous Resume → Clarification
+
+**User Request**: "Resume plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-❌ TASK INCOHERENT
+📋 **DELEGATION ANALYSIS**
 
-**Your request**: "Add deleteTodo and implement observability"
+**Request**: "Resume plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "resume" (ambiguous)
 
-**Detected tasks**:
-1. ADD_OPERATION: deleteTodo (Feature layer)
-2. IMPLEMENT_OBSERVABILITY: system-wide (Infrastructure layer)
+**Checking plan status**...
 
-**Why rejected**: 
-- Different task types (ADD_OPERATION vs IMPLEMENT_OBSERVABILITY)
-- Different architectural layers (feature vs infrastructure)
-- Different scopes (single entity vs entire system)
+{Load plan-registry.json}
+{Find plan 20251103-143022}
+{Status: "analysis_complete"}
 
-**Recommendation**:
-Submit as separate requests:
-1. "Add deleteTodo operation to Todo Service"
-2. "Implement observability for the system"
-```
+**Decision**: Unclear intent - plan not yet started
 
 ---
 
-## Example 9: Ambiguous Request
+⚠️ **CLARIFICATION NEEDED**
 
-**User Request**: "Add that sharing feature we discussed"
+**Plan ID**: 20251103-143022
+**Current Status**: analysis_complete
 
-**Router Analysis**:
+Your plan analysis is complete but not yet executed.
+
+Did you mean:
+
+1. **"Execute plan 20251103-143022"** - Begin implementation (start execution)
+2. **"Review plan 20251103-143022"** - Review/modify the analysis
+
+Please clarify your intent.
+
+{ROUTER.MD ends here - waiting for user clarification}
+```
+
+**What Happens Next**:
+- User clarifies: "execute" or "review"
+- Router processes clarified request
+
+**Router's Role**: Detected ambiguous intent, requested clarification
+
+---
+
+## Example 8: Show Plan → ROUTER.RESUME
+
+**User Request**: "Show plan 20251103-143022"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-⚠️ REQUEST AMBIGUOUS
+📋 **DELEGATION ANALYSIS**
 
-**Your request**: "Add that sharing feature we discussed"
+**Request**: "Show plan 20251103-143022"
+**Plan-ID detected**: ✅ Yes - 20251103-143022
+**Action verb**: "show"
 
-**Ambiguity**: 
-- Entity/Service not specified (which service?)
-- Operation name not specified (what operation?)
-- Detected intent: likely ADD_OPERATION but details missing
+**Decision**: Display request for existing plan
 
-**Options I detected**:
-1. Add shareTodo operation to Todo Service
-2. Add shareTask operation to Task Service
-3. Add share{Something} to {Some}Service
-
-**Please clarify**:
-Rephrase with specific entity and operation name:
-Format: "Add {operationName} operation to {Entity} Service"
-
-Example: "Add shareTodo operation to Todo Service"
-```
+**Delegation Target**: ROUTER.RESUME.MD
 
 ---
 
-## Example 10: Complex Refactor Request
+📋 **EXISTING PLAN DETECTED**
 
-**User Request**: "Rename TodoService to TaskService across the entire codebase"
+**Plan ID**: 20251103-143022
 
-**Router Analysis**:
+Loading plan analysis...
+
+{ROUTER.MD ends here - delegates to ROUTER.RESUME.MD}
+```
+
+**What Happens Next**:
+- ROUTER.RESUME.MD loads and displays plan
+- Offers options (execute, modify, etc.)
+
+**Router's Role**: Detected plan-id + show intent, delegated to ROUTER.RESUME.MD
+
+---
+
+## Example 9: Plan Not Found → Error
+
+**User Request**: "Review plan 20251199-999999"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-## Task Breakdown
+📋 **DELEGATION ANALYSIS**
 
-**Root Task**: REFACTOR - Rename TodoService to TaskService
-**Component**: TodoService (all files)
-**Refactor Type**: RENAME
-**Scope**: Global (entire codebase)
-**Coherence**: ✅ PASS (single component rename, clear scope)
+**Request**: "Review plan 20251199-999999"
+**Plan-ID detected**: ✅ Yes - 20251199-999999
+**Action verb**: "review"
 
-### Task Hierarchy
+**Decision**: Review request, load plan...
 
-1. REFACTOR: TodoService → TaskService rename [ID: root]
-   - Dependencies: none
-   - Handler: task-types/REFACTOR.MD
-   - Refactor Type: RENAME
-   - Scope: All occurrences in codebase
-
-### Execution Order
-
-**Sequential**:
-1. root (RF1-RF7 steps with global rename)
-
-**Total Estimated Tasks**: ~10-12 (more analysis needed for global rename)
-
-**Note**: This is a high-impact change affecting multiple files.
-```
+{Load plan-registry.json}
+{Search for plan 20251199-999999}
+{Result: NOT FOUND}
 
 ---
 
-## Example 11: Batch Operations Different Entities (REJECTED)
+❌ **PLAN NOT FOUND**
 
-**User Request**: "Add shareTodo to Todo Service and assignTask to Task Service"
+Plan ID '20251199-999999' does not exist.
 
-**Router Analysis**:
+**Available actions**:
+1. List all plans: "list plans"
+2. Create new plan with a task request
+
+**Note**: Check plan ID format (YYYYMMDD-HHmmss)
+
+{ROUTER.MD ends here - error handled}
+```
+
+**What Happens Next**:
+- User either lists plans or creates new one
+
+**Router's Role**: Detected invalid plan-id, presented error, ended
+
+---
+
+## Example 10: Unknown Pattern → ROUTER.NEW (Default)
+
+**User Request**: "I need help with todos"
+
+**Router Processing** (ROUTER.MD):
 
 ```markdown
-❌ TASK INCOHERENT
+📋 **DELEGATION ANALYSIS**
 
-**Your request**: "Add shareTodo to Todo Service and assignTask to Task Service"
+**Request**: "I need help with todos"
+**Plan-ID detected**: ❌ No
 
-**Detected tasks**:
-1. ADD_OPERATION: shareTodo to TodoService (Entity: Todo)
-2. ADD_OPERATION: assignTask to TaskService (Entity: Task)
+**Decision**: No plan-id, treat as NEW request
 
-**Why rejected**: 
-- Same task type (ADD_OPERATION) which has Allow Batch = YES
-- BUT different entities (Todo vs Task)
-- Batch operations must share the same entity/scope
+**Delegation Target**: ROUTER.NEW.MD
 
-**Batch Rule**: Batch operations with Allow Batch = YES require same entity/scope.
+---
 
-**Recommendation**:
-Submit as separate requests:
-1. "Add shareTodo operation to Todo Service"
-2. "Add assignTask operation to Task Service"
+📋 **NEW TASK REQUEST DETECTED**
+
+Analyzing your request...
+
+{ROUTER.MD ends here - delegates to ROUTER.NEW.MD}
 ```
 
----
+**What Happens Next**:
+- ROUTER.NEW.MD attempts to classify
+- May determine as UNDETECTABLE
+- Requests clarification
 
-## Example 12: Override Scenario
-
-**User Request**: "Add deleteTodo and implement observability"
-
-**Router Analysis**:
-
-```markdown
-❌ TASK INCOHERENT
-
-(Shows rejection with recommendations)
-
-**USER**: "override: I want both done in same session because I'm testing observability with delete operations"
-
-**Router Response**:
-✅ OVERRIDE ACCEPTED
-
-**Override Reason**: User explicitly requested both tasks in same session with justification
-
-⚠️ **Warning**: This violates standard coherence rules. Tasks will be executed sequentially:
-1. ADD_OPERATION: deleteTodo
-2. IMPLEMENT_OBSERVABILITY: system observability
-
-**Proceeding to STEP R3 with override warning...**
-```
+**Router's Role**: Detected unclear request without plan-id, delegated to ROUTER.NEW.MD
 
 ---
 
-## Batch Task Types Reference
+## Summary: Router Delegation Rules
 
-### Allow Batch = YES (Can be Batched)
-- **ADD_OPERATION**: Multiple operations on same entity
-  - ✅ "Add shareTodo and archiveTodo to Todo Service"
-  - ❌ "Add shareTodo to Todo and assignTask to Task Service" (different entities)
-
-### Allow Batch = NO (Cannot be Batched)
-- **CREATE_SERVICE**: Each service must be created separately
-  - ❌ "Create Todo Service and User Service"
-  
-- **REFACTOR**: Each refactor must be separate (different scopes)
-  - ❌ "Refactor TodoService and UserService" (unless they're the same refactor type and truly related)
-
-- **UNDETECTABLE**: Generic handling, cannot be batched
-  - ❌ Multiple UNDETECTABLE tasks not supported
-
-### Future Task Types
-As new task types are added, specify Allow Batch = YES or NO in the task types table.
+| Request Pattern | Plan-ID? | Keyword | Delegates To |
+|----------------|----------|---------|--------------|
+| "Create X" | ❌ No | create | ROUTER.NEW.MD |
+| "Add Y to X" | ❌ No | add | ROUTER.NEW.MD |
+| "Refactor Z" | ❌ No | refactor | ROUTER.NEW.MD |
+| "Review plan {id}" | ✅ Yes | review | ROUTER.RESUME.MD |
+| "Show plan {id}" | ✅ Yes | show | ROUTER.RESUME.MD |
+| "Modify plan {id}" | ✅ Yes | modify | ROUTER.RESUME.MD |
+| "Execute plan {id}" | ✅ Yes | execute | task-types/{TYPE}.MD |
+| "Resume plan {id}" (not started) | ✅ Yes | resume | Clarify Intent |
+| "Resume plan {id}" (started) | ✅ Yes | resume | task-types/{TYPE}.MD |
+| {anything else} | ❌ No | - | ROUTER.NEW.MD |
 
 ---
 
-**End of Examples**
+## Key Points
 
+1. **ROUTER.MD only delegates** - it does not analyze, validate, or execute
+2. **No plan-id = NEW** - always goes to ROUTER.NEW.MD
+3. **Plan-id + review/show/modify = RESUME** - goes to ROUTER.RESUME.MD
+4. **Plan-id + execute/resume (started) = Task-Type** - not router's job
+5. **Router has no task-type knowledge** - it only routes based on patterns
+
+---
+
+## For Detailed Analysis Examples
+
+See `ROUTER.NEW.examples.md` for:
+- Task type classification
+- Coherence validation
+- Dependency graph building
+- Invariant validation
+- Plan generation
+
+**This file covers delegation only.**
+
+---
+
+**End of Router Delegation Examples**
